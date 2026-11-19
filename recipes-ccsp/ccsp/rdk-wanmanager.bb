@@ -24,7 +24,7 @@ SRC_URI := "git://github.com/rdkcentral/wan-manager.git;branch=releases/2.18.0-m
 PV = "${GIT_TAG}+git${SRCPV}"
 #SRCREV = "${AUTOREV}"
 
-S = "${WORKDIR}/git"
+S = "${RDK_GITDIR}"
 
 inherit autotools pkgconfig ${@bb.utils.contains_any("DISTRO_FEATURES", "kirkstone wrynose", "python3native", "pythonnative", d)}
 
@@ -32,6 +32,7 @@ export ISRDKB_WAN_UNIFICATION_ENABLED = "${@bb.utils.contains('DISTRO_FEATURES',
 export XML_NAME = "${@bb.utils.contains('ISRDKB_WAN_UNIFICATION_ENABLED', 'true','RdkWanManager_v2.xml','RdkWanManager.xml', d)}"
 
 CFLAGS_append = " -fcommon"
+CFLAGS:append:wrynose = " -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types "
 CFLAGS_append = " \
     -I${STAGING_INCDIR} \
     -I${STAGING_INCDIR}/dbus-1.0 \
@@ -104,6 +105,7 @@ do_compile_prepend () {
 
     if ${@bb.utils.contains('DISTRO_FEATURES', 'rdkb_wan_manager', 'true', 'false', d)}; then
         (${PYTHON} ${STAGING_BINDIR_NATIVE}/dm_pack_code_gen.py ${S}/config/${XML_NAME} ${S}/source/WanManager/dm_pack_datamodel.c)
+        sed -i 's#${WORKDIR}#<builddir>#g' ${S}/source/WanManager/dm_pack_datamodel.c
     fi
 }
 

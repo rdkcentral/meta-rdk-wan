@@ -12,7 +12,7 @@ SRC_URI = "git://github.com/rdkcentral/xdsl-manager.git;branch=releases/1.6.0-ma
 PV = "${GIT_TAG}+git${SRCPV}"
 
 
-S = "${WORKDIR}/git"
+S = "${RDK_GITDIR}"
 
 inherit autotools pkgconfig
 

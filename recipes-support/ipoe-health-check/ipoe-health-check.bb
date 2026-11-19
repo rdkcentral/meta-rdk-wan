@@ -14,7 +14,7 @@ SRC_URI := "git://github.com/rdkcentral/ipoe-health-check.git;branch=releases/1.
 PV = "${GIT_TAG}+git${SRCPV}"
 #SRCREV = "${AUTOREV}"
 
-S = "${WORKDIR}/git"
+S = "${RDK_GITDIR}"
 
 inherit autotools pkgconfig
 

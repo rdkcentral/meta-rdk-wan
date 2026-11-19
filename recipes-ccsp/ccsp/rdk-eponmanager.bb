@@ -20,7 +20,7 @@ SRC_URI := "git://github.com/rdkcentral/epon-manager.git;branch=releases/1.1.0-m
 PV = "${GIT_TAG}+git${SRCPV}"
 #SRCREV = "${AUTOREV}"
 
-S = "${WORKDIR}/git"
+S = "${RDK_GITDIR}"
 B = "${WORKDIR}/build"
 
 inherit autotools pkgconfig systemd

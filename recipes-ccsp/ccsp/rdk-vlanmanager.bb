@@ -19,7 +19,7 @@ SRC_URI := "git://github.com/rdkcentral/vlan-manager.git;branch=releases/1.11.0-
 PV = "${GIT_TAG}+git${SRCPV}"
 #SRCREV = "${AUTOREV}"
 
-S = "${WORKDIR}/git"
+S = "${RDK_GITDIR}"
 
 inherit autotools pkgconfig
 

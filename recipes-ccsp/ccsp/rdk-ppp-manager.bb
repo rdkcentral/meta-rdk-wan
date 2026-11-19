@@ -13,7 +13,7 @@ GIT_TAG = "v1.6.0"
 SRC_URI := "git://github.com/rdkcentral/ppp-manager.git;branch=releases/1.6.0-main;protocol=https;name=PppManager;tag=${GIT_TAG}"
 PV = "${GIT_TAG}+git${SRCPV}"
 
-S = "${WORKDIR}/git"
+S = "${RDK_GITDIR}"
 
 inherit autotools pkgconfig
 

@@ -14,7 +14,7 @@ PV = "${GIT_TAG}+git${SRCPV}"
 
 EXTRA_OECONF_append  = " --with-ccsp-platform=bcm --with-ccsp-arch=arm "
 
-S = "${WORKDIR}/git"
+S = "${RDK_GITDIR}"
 B = "${WORKDIR}/build"
 
 inherit autotools pkgconfig
