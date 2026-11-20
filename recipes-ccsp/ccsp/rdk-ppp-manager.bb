@@ -39,6 +39,9 @@ LDFLAGS_remove_morty = " -ldbus-1"
 
 EXTRA_OECONF_append  = " --with-ccsp-platform=bcm --with-ccsp-arch=arm "
 
+# MultiWAN parallel PPP sessions (FEATURE_RDKB_MULTIWAN)
+EXTRA_OECONF += "${@bb.utils.contains('DISTRO_FEATURES', 'rdkb_multiwan', ' --enable-multiwan=yes', ' ', d)}"
+
 do_install_append () {
     # Config files and scripts
     install -d ${D}${exec_prefix}/rdk/pppmanager

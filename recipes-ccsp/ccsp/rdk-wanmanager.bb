@@ -52,6 +52,10 @@ EXTRA_OECONF += "${@bb.utils.contains("DISTRO_FEATURES", "dhcp_manager", " --ena
 # Flag for next generation DSLite support
 EXTRA_OECONF += "${@bb.utils.contains("DISTRO_FEATURES", "dslite_v2", " --enable-dslite-v2=yes", " ",d)}"
 
+# MultiWAN (FEATURE_RDKB_MULTIWAN)
+CFLAGS_append += "${@bb.utils.contains('DISTRO_FEATURES', 'rdkb_multiwan', ' -DFEATURE_RDKB_MULTIWAN ', '', d)}"
+EXTRA_OECONF += "${@bb.utils.contains('DISTRO_FEATURES', 'rdkb_multiwan', ' --enable-multiwan=yes', ' ', d)}"
+
 # Use the variable in CFLAGS_append
 CFLAGS_append += " ${@'${MAPT_FEATURE_ENABLED}' == 'true' and '-DFEATURE_MAPT' or ''}"
 CFLAGS_append += " ${@'${MAPT_FEATURE_ENABLED}' == 'true' and '-DFEATURE_MAPT_DEBUG' or ''}"
