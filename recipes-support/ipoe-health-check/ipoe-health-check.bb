@@ -11,7 +11,6 @@ DEPENDS = "rdk-logger rdk-wanmanager"
 # Please use below part only for official release and release candidates
 SRC_URI = "git://github.com/rdkcentral/ipoe-health-check.git;branch=releases/1.6.0-main;protocol=https;name=IPoEHealthCheck;"
 SRCREV = "${AUTOREV}"
-SRCREV = "${AUTOREV}"
 
 S = "${WORKDIR}/git"
 
