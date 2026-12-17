@@ -8,7 +8,7 @@ DEPENDS_append = " ${@bb.utils.contains('DISTRO_FEATURES', 'rdkb_wan_manager', '
 
 require recipes-ccsp/ccsp/ccsp_common.inc
 
-GIT_TAG = "v2.7.2"
+GIT_TAG = "v2.7.3"
 SRC_URI := "git://github.com/rdkcentral/RdkWanManager.git;branch=releases/2.7.0-main;protocol=https;name=WanManager;tag=${GIT_TAG}"
 PV = "${GIT_TAG}+git${SRCPV}"
 
@@ -83,7 +83,6 @@ do_install_append () {
     ln -sf ${bindir}/netmonitor ${D}${exec_prefix}/rdk/wanmanager/netmonitor
     install -m 644 ${S}/config/${XML_NAME} ${D}/usr/rdk/wanmanager/RdkWanManager.xml
 }
-
 
 FILES_${PN} = " \
    ${exec_prefix}/rdk/wanmanager/wanmanager \
