@@ -14,6 +14,9 @@ require recipes-ccsp/ccsp/ccsp_common.inc
 SRC_URI := "git://github.com/rdkcentral/vlan-manager.git;branch=releases/1.11.0-main;protocol=https;name=VlanBridgingManager;tag=${GIT_TAG}"
 PV = "${GIT_TAG}+git${SRCPV}"
 #SRCREV = "${AUTOREV}"
+
+S = "${RDK_GITDIR}"
+
 inherit autotools pkgconfig
 
 CFLAGS:append = " \

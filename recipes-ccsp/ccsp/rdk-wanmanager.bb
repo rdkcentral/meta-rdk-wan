@@ -1,7 +1,6 @@
 SUMMARY = "RDK WAN Manager component"
 
 LICENSE = "Apache-2.0"
-PACKAGECONFIG[breakpad] = ",,,"
 LIC_FILES_CHKSUM = "file://LICENSE;md5=175792518e4ac015ab6696d16c4f607e"
 
 # Please use below part only for official release and release candidates
@@ -18,7 +17,10 @@ require recipes-ccsp/ccsp/ccsp_common.inc
 SRC_URI := "git://github.com/rdkcentral/wan-manager.git;branch=releases/2.19.0-main;protocol=https;name=WanManager;tag=${GIT_TAG}"
 PV = "${GIT_TAG}+git${SRCPV}"
 #SRCREV = "${AUTOREV}"
+S = "${RDK_GITDIR}"
+
 inherit autotools pkgconfig ${@bb.utils.contains_any("DISTRO_FEATURES", "kirkstone wrynose", "python3native", "pythonnative", d)}
+PACKAGECONFIG[breakpad] = ",,,breakpad-wrapper"
 
 export ISRDKB_WAN_UNIFICATION_ENABLED = "${@bb.utils.contains('DISTRO_FEATURES', 'WanManagerUnificationEnable','true','false', d)}"
 export XML_NAME = "${@bb.utils.contains('ISRDKB_WAN_UNIFICATION_ENABLED', 'true','RdkWanManager_v2.xml','RdkWanManager.xml', d)}"
@@ -97,6 +99,7 @@ do_compile:prepend () {
 
     if ${@bb.utils.contains('DISTRO_FEATURES', 'rdkb_wan_manager', 'true', 'false', d)}; then
         (${PYTHON} ${STAGING_BINDIR_NATIVE}/dm_pack_code_gen.py ${S}/config/${XML_NAME} ${S}/source/WanManager/dm_pack_datamodel.c)
+        sed -i 's#${WORKDIR}#<builddir>#g' ${S}/source/WanManager/dm_pack_datamodel.c
     fi
 }
 
