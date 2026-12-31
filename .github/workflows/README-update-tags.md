@@ -137,9 +137,6 @@ python3 .github/scripts/test_component_updates.py --list-components
 # Exactly what the workflow runs (writes recipes + message files)
 python3 .github/scripts/update_version_tags.py --component wan-manager=v2.19.0 \
     --title "RDKB-12345 : Update WAN Manager" --commit-msg-out /tmp/msg.txt --pr-body-out /tmp/pr.md
-
-# Unit tests (offline)
-python3 -m unittest discover -s .github/scripts/tests -v
 ```
 
 ## Troubleshooting

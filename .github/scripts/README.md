@@ -59,16 +59,6 @@ python3 .github/scripts/test_component_updates.py --list-components
 python3 .github/scripts/test_component_updates.py --wan-manager v2.19.0 --live-run
 ```
 
-### `tests/` (unit tests)
-
-Offline tests (local `file://` git repositories): tag/branch round trips on the real
-recipes, regression tests for the duplicated `SRC_URI` bug, branch detection and change
-list generation. They run in CI via `.github/workflows/test-update-scripts.yml`.
-
-```bash
-python3 -m unittest discover -s .github/scripts/tests -v
-```
-
 ## Component Mapping
 
 Defined once in `update_component.py` (`COMPONENTS`).
