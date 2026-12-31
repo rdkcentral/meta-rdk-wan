@@ -80,7 +80,7 @@ def _target_label(update: ComponentUpdate) -> str:
 def _compare_url(update: ComponentUpdate) -> Optional[str]:
     if not update.base_ref:
         return None
-    return update.repo.compare_url(update.base_ref, _target_label(update))
+    return update.repo.compare_url(update.base_rev or update.base_ref, _target_label(update))
 
 
 def collect_tickets(updates: List[ComponentUpdate]) -> List[str]:

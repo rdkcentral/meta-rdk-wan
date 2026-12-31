@@ -55,6 +55,7 @@ DEFAULT_GIT_BASE_URL = "https://github.com"
 TAG_RE = re.compile(r"^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?$")
 BRANCH_RE = re.compile(r"^releases/\d+\.\d+\.\d+-main$")
 TICKET_RE = re.compile(r"\b[A-Z][A-Z0-9]+-\d+\b")
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
 PV_FOR_TAG = "${GIT_TAG}+git${SRCPV}"
 AUTOREV = "${AUTOREV}"
@@ -600,7 +601,7 @@ class ComponentUpdate:
     base_ref: Optional[str]
     changes: Optional[Changelog]
     repo: ComponentRepo
-
+    base_rev: Optional[str] = None
     @property
     def changed(self) -> bool:
         return self.old_text != self.new_text
@@ -638,21 +639,28 @@ def plan_update(component: Component, ref: str, repo_root: Path, cache_dir: Path
     except UpdateError as exc:
         raise UpdateError(f"{component.bb_file}: {exc}") from None
 
-    # Changelog base: the pinned tag, or the last release tag kept as #GIT_TAG
-    # when the recipe was tracking a branch.
-    base_tag = before.tag if before.mode == "tag" else before.last_tag
-    base_ref = None
-    if base_tag and repo.tag_sha(base_tag):
-        base_ref = base_tag
-    elif before.mode == "branch" and before.branch and repo.branch_sha(before.branch):
-        base_ref = before.branch
-    changes = None
-    if base_ref:
-        base_spec = f"refs/tags/{base_ref}" if repo.tag_sha(base_ref) else f"refs/heads/{base_ref}"
-        changes = repo.changelog(base_spec, target_sha)
+    # Changelog base: what the recipe builds today. A pinned tag, a pinned SRCREV, or the
+    # branch head for AUTOREV; the #GIT_TAG kept in branch mode only if the branch is gone.
+    # base_ref is the label; base_rev is the immutable revision used in compare links.
+    base_ref = base_rev = base_spec = None
+    if before.mode == "tag":
+        if before.tag and repo.tag_sha(before.tag):
+            base_ref = base_rev = before.tag
+            base_spec = f"refs/tags/{before.tag}"
+    else:
+        pinned = before.srcrev if before.srcrev and SHA_RE.match(before.srcrev) else None
+        head = repo.rev(pinned) if pinned else (
+            repo.branch_sha(before.branch) if before.branch else None)
+        if head:
+            base_ref = f"{before.branch}@{head[:12]}" if pinned else before.branch
+            base_rev, base_spec = head[:12], head
+        elif before.last_tag and repo.tag_sha(before.last_tag):
+            base_ref = base_rev = before.last_tag
+            base_spec = f"refs/tags/{before.last_tag}"
+    changes = repo.changelog(base_spec, target_sha) if base_spec else None
 
     return ComponentUpdate(component, ref, kind, path, old_text, new_text, before, after,
-                           target_sha, base_ref, changes, repo)
+                           target_sha, base_ref, changes, repo, base_rev)
 
 
 def gha_error(message: str) -> None:

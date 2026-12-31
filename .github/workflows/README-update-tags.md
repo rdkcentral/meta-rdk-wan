@@ -74,8 +74,10 @@ SRC_URI := "git://github.com/rdkcentral/wan-manager.git;branch=releases/2.20.0-m
 SRCREV = "${AUTOREV}"
 ```
 
-The commented `#GIT_TAG` records the last released tag; it is restored when the recipe
-is switched back to a tag and is used as the base of the change list.
+The commented `#GIT_TAG` records the last released tag and is restored when the recipe
+is switched back to a tag. The change list of a branch-mode recipe starts from what it
+builds today: the pinned `SRCREV`, or the current branch head for `AUTOREV` (the
+`#GIT_TAG` is used only if that branch no longer exists).
 
 ## Commit Message and PR Description
 

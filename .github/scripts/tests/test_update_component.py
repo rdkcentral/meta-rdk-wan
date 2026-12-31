@@ -260,6 +260,19 @@ class RunTests(unittest.TestCase):
                       "[2 new, 1 not included](https://github.com/rdkcentral/wan-manager/"
                       "compare/v1.2.1...v1.3.0) |", body)
 
+    def test_branch_to_tag_uses_the_branch_head_as_base(self):
+        # AUTOREV built the branch head, so going back to v1.3.0 drops Feature E.
+        update_version_tags.run({"wan-manager": "releases/1.3.0-main"}, self.layer,
+                                base_url=self.github.base_url)
+        updates, msg, body = update_version_tags.run({"wan-manager": "v1.3.0"}, self.layer,
+                                                     base_url=self.github.base_url)
+        head = git("rev-parse", "--short=12", "releases/1.3.0-main",
+                   cwd=Path(self.tmp.name) / "remote" / "rdkcentral" / "wan-manager.git")
+        self.assertEqual(updates[0].base_ref, "releases/1.3.0-main")
+        self.assertIn("  In releases/1.3.0-main but not in the new version (1):\n"
+                      "  - RDKB-5: Feature E (rdkcentral/wan-manager#15) by alice\n", msg)
+        self.assertIn(f"compare/{head}...v1.3.0", body)
+
     def test_nothing_is_written_when_any_component_fails(self):
         before = self.recipes["wan-manager"].read_text()
         with self.assertRaises(UpdateError):
