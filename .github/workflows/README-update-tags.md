@@ -1,14 +1,15 @@
 # Version Tag Update Workflow
 
-This GitHub workflow automates the process of updating version tags for RDK WAN components in the meta-rdk-wan repository.
+This GitHub workflow updates the RDK WAN component recipes in meta-rdk-wan to a
+release **tag** (official releases and release candidates) or to a **release
+branch** (sprint validation, built with `AUTOREV`), and opens a pull request whose
+commit message and description list every component change included.
 
 ## Access Control
 
 This workflow can be triggered by any user with write access to the repository.
 
 ## Supported Components
-
-The workflow can update version tags for the following components:
 
 | Component | Repository | BitBake Recipe |
 |-----------|------------|----------------|
@@ -22,92 +23,130 @@ The workflow can update version tags for the following components:
 
 ## How to Use
 
-1. **Navigate to Actions**: Go to the GitHub repository's Actions tab
-2. **Select Workflow**: Find and click on "Update Version Tags" workflow
-3. **Run Workflow**: Click "Run workflow" button
-4. **Fill Parameters**:
-   - **Source Branch**: The branch to create the PR from (default: `main`)
-   - **Component Tags**: Enter version tags for the components you want to update (e.g., `v1.5.0`)
-   
-   You can update one or multiple components in a single run.
+1. Go to the repository's **Actions** tab and select **Update Version Tags**.
+2. Click **Run workflow** and fill in:
+   - **pr_title**: commit and PR title, e.g. `RDKB-12345 : Update WAN Manager to v2.19.0`
+   - **source_branch**: branch the PR targets (default `main`)
+   - **\<component\>_tag**: a tag (`v2.19.0`) or a release branch (`releases/2.20.0-main`)
+     for each component to update; leave the others empty.
 
 ## What the Workflow Does
 
-1. **Input Validation**: Validates tag formats and ensures at least one component is specified
-2. **Branch Creation**: Creates a new branch with timestamp: `update-tags-YYYYMMDD-HHMMSS`
-3. **Smart Branch Detection**: For each specified component:
-   - Queries GitHub API to find which branch contains the tag
-   - Falls back to existing branch in BitBake file if API fails
-   - Uses version-based pattern as final fallback
-4. **Tag Updates**: For each specified component:
-   - Updates the `GIT_TAG` line with the new version
-   - Updates the `SRC_URI` line with the automatically detected branch
-   - Updates the `PV` line with the tag reference
-5. **Changelog Generation**: Creates a summary of changes between versions
-6. **Commit**: Commits all changes with a descriptive message
-7. **Pull Request**: Creates a PR with:
-   - Detailed description of updated components
-   - Links to release comparisons
-   - Testing checklist
+1. Checks out `source_branch`, plus the updater scripts from the ref the workflow was
+   started from (so older branches are updated with the current tooling).
+2. Runs `.github/scripts/update_version_tags.py`, which for every requested component:
+   - validates the reference (`vX.Y.Z[-suffix]` or `releases/X.Y.Z-main`);
+   - makes a commits-only partial clone of the component repository (no GitHub API,
+     so no rate limits) to verify that the tag/branch exists;
+   - for a tag, finds the release branch that contains it (`releases/X.Y.0-main`,
+     `releases/X.Y.Z-main`, the branch currently in the recipe, else the lowest
+     release branch containing the tag). BitBake requires the `branch=` to contain the
+     tagged commit, so the run fails instead of guessing when no branch contains it;
+   - edits the recipe (see below) and collects the change list since the previous
+     version.
 
-## Example
+   All components are resolved before any file is written: one bad input aborts the
+   run without partial updates.
+3. If at least one recipe changed: creates `update-tags-YYYYMMDD-HHMMSS`, commits only
+   the changed recipes with the generated commit message, pushes, and opens a PR
+   against `source_branch`. The PR description is also shown in the run summary.
 
-To update WAN Manager to version `v2.11.0` and xDSL Manager to `v1.5.0`:
+## Recipe Layout
 
-1. Run the workflow
-2. Set `source_branch` to `main`
-3. Set `wan_manager_tag` to `v2.11.0`
-4. Set `xdsl_manager_tag` to `v1.5.0`
-5. Leave other component tags empty
+Only the component's single active `SRC_URI` entry and the `GIT_TAG`, `PV` and
+`SRCREV` lines are touched. Lines are commented/uncommented rather than deleted and
+re-inserted, and the `SRC_URI` operator and parameter order are kept, so switching
+between tag and branch any number of times never duplicates lines.
 
-## BitBake Recipe Changes
-
-The workflow modifies the commented release lines in each BitBake recipe file:
-
-**Before:**
+**Tag** (`wan_manager_tag = v2.19.0`):
 ```bitbake
-# Please use below part only for official release and release candidates
-GIT_TAG = "v1.4.0"
-SRC_URI := "git://github.com/rdkcentral/xdsl-manager.git;branch=releases/1.4.0-main;protocol=https;name=xDSLManager;tag=${GIT_TAG}"
+GIT_TAG = "v2.19.0"
+SRC_URI := "git://github.com/rdkcentral/wan-manager.git;branch=releases/2.19.0-main;protocol=https;name=WanManager;tag=${GIT_TAG}"
 PV = "${GIT_TAG}+git${SRCPV}"
+#SRCREV = "${AUTOREV}"
 ```
 
-**After (for v1.5.0):**
+**Release branch** (`wan_manager_tag = releases/2.20.0-main`):
 ```bitbake
-# Please use below part only for official release and release candidates
-GIT_TAG = "v1.5.0"
-SRC_URI := "git://github.com/rdkcentral/xdsl-manager.git;branch=releases/1.5.0-main;protocol=https;name=xDSLManager;tag=${GIT_TAG}"
-PV = "${GIT_TAG}+git${SRCPV}"
+#GIT_TAG = "v2.19.0"
+SRC_URI := "git://github.com/rdkcentral/wan-manager.git;branch=releases/2.20.0-main;protocol=https;name=WanManager"
+#PV = "${GIT_TAG}+git${SRCPV}"
+SRCREV = "${AUTOREV}"
 ```
+
+The commented `#GIT_TAG` records the last released tag and is restored when the recipe
+is switched back to a tag. The change list of a branch-mode recipe starts from what it
+builds today: the pinned `SRCREV`, or the current branch head for `AUTOREV` (the
+`#GIT_TAG` is used only if that branch no longer exists).
+
+## Commit Message and PR Description
+
+The change list per component is built from the component's first-parent history
+between the previous and the new version (squash merges `Title (#123)` and
+`Merge pull request #123` merges; sync merges are expanded):
+
+```text
+RDKB-12345 : Update WAN Manager to v2.19.0
+
+Updated components:
+  * WAN Manager: v2.18.9 -> v2.19.0
+
+Tickets: RDKB-67807
+
+WAN Manager: v2.18.9 -> v2.19.0
+  Recipe:  recipes-ccsp/ccsp/rdk-wanmanager.bb
+  Source:  branch=releases/2.19.0-main tag=v2.19.0 (aac55e9c292d)
+  Compare: https://github.com/rdkcentral/wan-manager/compare/v2.18.9...v2.19.0
+  New since v2.18.9 (1):
+  - RDKB-67807: Enable CI coverity on wan-manager repo (rdkcentral/wan-manager#245) by Sherin Saharia
+  In v2.18.9 but not in the new version (1):
+  - LTE-3152: [XLE] Activation without GW makes led light RED (rdkcentral/wan-manager#246) by biju-vi
+  Not listed: 16 commits already in v2.18.9 as cherry-picks
+```
+
+- Fixes that were cherry-picked to both release branches are matched by title and only
+  counted, so the list shows what really changes.
+- **"In \<old\> but not in the new version"** flags fixes that would be lost
+  (downgrades, or a fix released on an older branch but not yet merged forward).
+- PR numbers are written as `rdkcentral/<repo>#N` so they link to the component
+  repository and do not cross-reference meta-rdk-wan issues.
+- The PR description has a summary table, the ticket list, release/compare links and the
+  same per-component lists in Markdown.
+- Lists are capped at 100 entries per section (`--changelog-limit`), and the PR body is
+  shortened further if needed to stay under GitHub's size limit.
 
 ## Notes
 
-- The workflow **automatically detects the correct branch** for each tag using GitHub API
-- Multiple fallback mechanisms ensure reliability even if API queries fail
-- Version tags should follow semantic versioning (e.g., `v1.5.0`)
-- The workflow creates a PR that is ready for review and requires manual approval before merging
-- Make sure the specified tags exist in their respective repositories before running
+- PRs opened with the default `GITHUB_TOKEN` do not trigger other workflows. To run CI
+  on the generated PR, add a fine-grained PAT or GitHub App token as the repository
+  secret `UPDATE_TAGS_TOKEN` (contents + pull-requests write); it is used automatically.
+- Runs for the same `source_branch` are serialized.
+- Inputs are passed to the scripts through environment variables only, so titles with
+  quotes, backticks or `$(...)` are safe.
 
 ## Local Testing
 
-You can test the update logic locally before running the GitHub workflow:
-
 ```bash
-# Test individual components
-python3 .github/scripts/test_component_updates.py --wan-manager v2.12.0 --xdsl-manager v1.6.0
+# Preview (dry run): recipe diffs + generated commit message
+python3 .github/scripts/test_component_updates.py --wan-manager v2.19.0 --xdsl-manager releases/1.7.0-main
 
-# Test all components with the same version
+# Same ref for every component / list components
 python3 .github/scripts/test_component_updates.py --all-components v1.6.0
-
-# List all available components
 python3 .github/scripts/test_component_updates.py --list-components
 
-# Test a single component update
-python3 .github/scripts/update_component.py --dry-run v2.11.0 wan-manager recipes-ccsp/ccsp/rdk-wanmanager.bb
+# Exactly what the workflow runs (writes recipes + message files)
+python3 .github/scripts/update_version_tags.py --component wan-manager=v2.19.0 \
+    --title "RDKB-12345 : Update WAN Manager" --commit-msg-out /tmp/msg.txt --pr-body-out /tmp/pr.md
 ```
 
 ## Troubleshooting
 
-- **No Changes**: Verify that the specified tags are different from the current ones in the bb files
-- **Branch Not Found**: Ensure the source branch exists and you have access to it
-- **Tag Not Found**: Verify that the version tags exist in the respective component repositories
+| Message | Cause / fix |
+|---------|-------------|
+| `Invalid reference '...'` | Use `vX.Y.Z` (optionally `-suffix`) or `releases/X.Y.Z-main`. |
+| `Tag vX.Y.Z does not exist in rdkcentral/<repo>` | The tag has not been pushed yet. |
+| `No branch of rdkcentral/<repo> contains tag ...` | The tag is not on any branch; BitBake cannot fetch it with `branch=`. Ask the component owner to push the release branch. |
+| `Found N active SRC_URI entries for github.com/rdkcentral/<repo>` | The recipe has several active entries for the component; keep one and comment out the rest. |
+| `Multiple active GIT_TAG/PV/SRCREV assignments` | Same as above for those variables. |
+| `GIT_TAG ... must be set before the immediately expanded SRC_URI :=` | Move `GIT_TAG` above `SRC_URI :=` (`:=` expands `${GIT_TAG}` immediately). |
+| "already at the requested version" | Nothing to change; no PR is created. |

@@ -1,93 +1,77 @@
 # GitHub Scripts Documentation
 
-This directory contains scripts used by the GitHub workflow and for local development/testing.
+Scripts used by the [Update Version Tags workflow](../workflows/README-update-tags.md)
+and for local testing. Python 3.8+ standard library and `git` only.
 
 ## Scripts Overview
 
-### 1. `update_component.py`
-**Purpose**: Updates BitBake recipe files with new version tags  
-**Language**: Python 3  
-**Usage**: `python3 update_component.py [options] <tag> <repo> <bb_file>
+### `update_version_tags.py` (used by the workflow)
 
-**Key Features**:
-- Automatic branch detection using GitHub API
-- Multiple fallback strategies for branch detection
-- Handles both `:=` and `=` SRC_URI formats
-- Comprehensive error handling and logging
-- Dry-run mode for testing
+Updates one or more component recipes and writes the commit message and PR
+description with the per-component change lists. All components are resolved before
+any recipe is written.
 
-**Examples**:
 ```bash
-# Dry run test
-python3 update_component.py --dry-run v2.11.0 wan-manager recipes-ccsp/ccsp/rdk-wanmanager.bb
-
-# Actual update
-python3 update_component.py v1.5.0 xdsl-manager recipes-ccsp/ccsp/rdkxdslmanager.bb
+python3 .github/scripts/update_version_tags.py \
+    --component wan-manager=v2.19.0 \
+    --component xdsl-manager=releases/1.7.0-main \
+    --title "RDKB-12345 : Update Component Version Tags" \
+    --commit-msg-out /tmp/msg.txt --pr-body-out /tmp/pr.md
 ```
 
-### 2. `test_component_updates.py`
-**Purpose**: Comprehensive testing framework for component updates  
-**Language**: Python 3  
-**Usage**: `python3 test_component_updates.py [options]`
+| Option | Description |
+|--------|-------------|
+| `--component KEY=REF` | Repeatable. `REF` is `vX.Y.Z[-suffix]` or `releases/X.Y.Z-main`; empty `REF` is ignored. |
+| `--title` | First line of the commit message / PR title. |
+| `--dry-run` | Print the recipe diffs and the commit message, write nothing. |
+| `--commit-msg-out`, `--pr-body-out` | Where to write the commit message / PR description (Markdown). |
+| `--changed-files-out` | List of modified recipes (used for `git add`). |
+| `--github-output` | Appends `changed=true\|false` (GitHub Actions step output). |
+| `--changelog-limit` | Max entries per list (default 100). |
+| `--repo-root`, `--org` | meta-rdk-wan checkout (default `.`) and GitHub organization (default `rdkcentral`). |
 
-**Key Features**:
-- Tests multiple components in a single run
-- Validates tag formats
-- Shows current vs. new versions
-- Tests branch detection logic
-- Colored output for better readability
-- Support for testing all components with same version
+### `update_component.py` (library + single component CLI)
 
-**Examples**:
+Recipe editor, component repository access (branch detection, change lists) and the
+component registry used by the other scripts.
+
 ```bash
-# Test multiple components
-python3 test_component_updates.py --wan-manager v2.11.0 --xdsl-manager v1.5.0
+python3 .github/scripts/update_component.py --dry-run v2.19.0 wan-manager recipes-ccsp/ccsp/rdk-wanmanager.bb
+python3 .github/scripts/update_component.py releases/1.7.0-main ipoe-health-check \
+    recipes-support/ipoe-health-check/ipoe-health-check.bb
+```
 
-# Test all components with same version
-python3 test_component_updates.py --all-components v1.6.0
+- Line based and idempotent: only the component's single active `SRC_URI` entry and
+  `GIT_TAG` / `PV` / `SRCREV` are edited; lines are commented/uncommented, never
+  duplicated. Ambiguous recipes (two active entries, etc.) are rejected with a clear
+  error instead of being guessed.
+- Branch detection and change lists use `git clone --bare --filter=tree:0` of the
+  component repository (commits only, ~2 s); no GitHub API calls or tokens.
 
-# List available components
-python3 test_component_updates.py --list-components
+### `test_component_updates.py` (local preview)
 
-# Perform actual updates (not recommended for testing)
-python3 test_component_updates.py --wan-manager v2.11.0 --live-run
+Thin wrapper keeping the historical CLI; dry run unless `--live-run` is given.
+
+```bash
+python3 .github/scripts/test_component_updates.py --wan-manager v2.19.0 --xdsl-manager v1.6.0
+python3 .github/scripts/test_component_updates.py --all-components v1.6.0
+python3 .github/scripts/test_component_updates.py --list-components
+python3 .github/scripts/test_component_updates.py --wan-manager v2.19.0 --live-run
 ```
 
 ## Component Mapping
 
-The following components are supported:
+Defined once in `update_component.py` (`COMPONENTS`).
 
-| Repository | BitBake File | Component Name | CLI Flag |
-|-----------|--------------|----------------|----------|
-| `ppp-manager` | `recipes-ccsp/ccsp/rdk-ppp-manager.bb` | `PPPManager` | `--ppp-manager` |
-| `vlan-manager` | `recipes-ccsp/ccsp/rdk-vlanmanager.bb` | `VLANManager` | `--vlan-manager` |
-| `wan-manager` | `recipes-ccsp/ccsp/rdk-wanmanager.bb` | `WanManager` | `--wan-manager` |
-| `gpon-manager` | `recipes-ccsp/ccsp/rdkgponmanager.bb` | `GPONManager` | `--gpon-manager` |
-| `xdsl-manager` | `recipes-ccsp/ccsp/rdkxdslmanager.bb` | `xDSLManager` | `--xdsl-manager` |
-| `ipoe-health-check` | `recipes-support/ipoe-health-check/ipoe-health-check.bb` | `IPoEHealthCheck` | `--ipoe-health-check` |
+| Key / CLI flag | Repository | BitBake File |
+|----------------|------------|--------------|
+| `ppp-manager` | `rdkcentral/ppp-manager` | `recipes-ccsp/ccsp/rdk-ppp-manager.bb` |
+| `vlan-manager` | `rdkcentral/vlan-manager` | `recipes-ccsp/ccsp/rdk-vlanmanager.bb` |
+| `wan-manager` | `rdkcentral/wan-manager` | `recipes-ccsp/ccsp/rdk-wanmanager.bb` |
+| `gpon-manager` | `rdkcentral/gpon-manager` | `recipes-ccsp/ccsp/rdkgponmanager.bb` |
+| `xdsl-manager` | `rdkcentral/xdsl-manager` | `recipes-ccsp/ccsp/rdkxdslmanager.bb` |
+| `epon-manager` | `rdkcentral/epon-manager` | `recipes-ccsp/ccsp/rdk-eponmanager.bb` |
+| `ipoe-health-check` | `rdkcentral/ipoe-health-check` | `recipes-support/ipoe-health-check/ipoe-health-check.bb` |
 
-## Workflow Integration
-
-The GitHub workflow uses these scripts in the following sequence:
-
-1. **Component Updates**: `update_component.py` updates each specified component with automatic branch detection
-
-## Development Workflow
-
-For local development and testing:
-
-1. **Validate Changes**: Use `test_component_updates.py` to test your changes
-2. **Individual Testing**: Use `update_component.py --dry-run` for specific components
-3. **Run Workflow**: Execute the GitHub workflow for production updates
-
-## Error Handling
-
-The scripts include comprehensive error handling:
-- **API Failures**: Graceful fallback to pattern matching
-- **Missing Files**: Clear error messages for missing BitBake files
-- **Invalid Tags**: Format validation with helpful error messages
-- **Network Issues**: Timeout handling for GitHub API requests
-
-## Dependencies
-
-- **Python Scripts**: Python 3.6+ with standard library only (no external dependencies)
+To add a component: add an entry to `COMPONENTS`, an input to
+`update-version-tags.yml` (env variable + `--component` argument) and a row above.
